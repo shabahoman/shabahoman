@@ -3,7 +3,7 @@
 import * as F from './fb.js';
 import * as CFG from './firebase-config.js';
 const {firebaseConfig} = CFG; const CAFE = CFG.CAFE || {}; /* CAFE.sampleMenu: Local Cafe's photo menu button (menu/ folder) */
-import {DICT} from './i18n-dict.js?v=1797271632';
+import {DICT} from './i18n-dict.js?v=1797274677';
 {
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -42,8 +42,12 @@ function applyTheme() {
 /* The app's logo (Settings › الهوية والألوان), else Local Cafe's file. */
 function LOGO() { return (typeof S !== 'undefined' && S.brand?.appLogo) || 'logo-green.png'; }
 /* Gift card background + logo live in settings/gift (opened only when a gift card is shown). */
-let giftLookP = null; const giftLookData = {};
-function giftLookReady() { return giftLookP ||= new Promise(res => { let first = true; F.onSnapshot(F.doc(db, 'settings', 'gift'), d => { Object.assign(giftLookData, {bg: '', logo: ''}, d.data() || {}); if (first) { first = false; res(); } else soon(); }, () => res()); }); }
+let giftLookP = null; const giftLookData = {bg: '', logo: ''};
+/* The café's own gift card look is cached on the device, so a card never shows the default look first. */
+try { Object.assign(giftLookData, JSON.parse(localStorage.getItem('lc.giftlook') || '{}')); } catch (e) {}
+/* Cards already on screen (e.g. an open share sheet) get the look as soon as it arrives. */
+function giftPaint() { document.querySelectorAll('.giftcard').forEach(c => { c.style.backgroundImage = giftLookData.bg ? `url('${giftLookData.bg}')` : ''; const l = c.querySelector('.gc-logo'); const src = giftLookData.logo || 'logo-cream.png'; if (l && l.getAttribute('src') !== src) l.src = src; }); }
+function giftLookReady() { return giftLookP ||= new Promise(res => { let first = true; F.onSnapshot(F.doc(db, 'settings', 'gift'), d => { if (!(d.metadata.fromCache && !d.exists())) { const x = d.data() || {}; Object.assign(giftLookData, {bg: x.bg || '', logo: x.logo || ''}); try { localStorage.setItem('lc.giftlook', JSON.stringify({bg: giftLookData.bg, logo: giftLookData.logo})); } catch (e) { localStorage.removeItem('lc.giftlook'); } giftPaint(); } if (first) { first = false; res(); } else soon(); }, () => res()); }); }
 function giftLook() { if (!giftLookP) giftLookReady().then(() => soon()); return giftLookData; }
 function cafeName() { return (typeof S !== 'undefined' && S.settings.name) || 'Cafe'; }
 const pad = n => String(n).padStart(2, '0');
@@ -268,6 +272,7 @@ function startStaff() {
   setTimeout(rest, ['orders', 'dashboard', 'sales', 'customers', 'staff', 'pos', 'reports'].some(can) ? 2500 : 0);
 }
 function startRest() {
+  if (can('gifts') || can('pos') || can('orders')) giftLookReady(); /* load the gift card look early */
   if (!me) return;
   if (can('purchases') || can('dashboard') || can('reports')) unsubs.push(listen('purchases', F.collection(db, 'purchases')));
   if (can('customers') || can('reports')) { unsubs.push(listen('customers', F.collection(db, 'customers'))); unsubs.push(listen('plog', F.collection(db, 'plog'))); }
