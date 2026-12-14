@@ -25,7 +25,7 @@ service cloud.firestore {
       allow read: if true;
       allow write: if can('products');
       // «نفد اليوم»: order staff may switch only the sold-out mark.
-      allow update: if can('orders') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['soldOut']) && request.resource.data.soldOut is string && request.resource.data.soldOut.size() <= 10;
+      allow update: if (can('orders') || can('pos')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['soldOut', 'sold']) && (!('soldOut' in request.resource.data) || (request.resource.data.soldOut is string && request.resource.data.soldOut.size() <= 10)) && (!('sold' in request.resource.data) || request.resource.data.sold is map);
     }
     // Ratings after pickup: anyone with the order link, once per delivered order; only the owner reads them.
     match /ratings/{id} {
@@ -79,11 +79,9 @@ service cloud.firestore {
       allow create: if (signedIn() && request.auth.uid == uid && !setupDone()
                         && getAfter(/databases/$(database)/documents/meta/setup).data.owner == uid
                         && request.resource.data.role == 'owner')
-                    || isOwner()
-                    || (can('staff') && request.resource.data.role != 'owner');
-      // Only the owner may make or change an owner; other staff managers can't promote themselves or lock the owner out.
-      allow update: if isOwner() || (can('staff') && resource.data.role != 'owner' && request.resource.data.role != 'owner');
-      allow delete: if isOwner() || (can('staff') && resource.data.role != 'owner');
+                    || isOwner();
+      // Only the owner adds staff or changes anyone's role and permissions (Mahmood, 2026-12-14); «الموظفين» lets others see the list only.
+      allow update, delete: if isOwner();
     }
 
     // Orders.
@@ -105,6 +103,8 @@ service cloud.firestore {
         && d.status == 'new' && d.giftDone == false
         && d.name is string && d.name.size() <= 60 && d.phone is string && d.phone.size() <= 20 && d.note is string && d.note.size() <= 200
         && (d.coupon == '' || get(/databases/$(database)/documents/coupons/$(d.coupon)).data.active == true)
+        // «هدية» as the payment only when a gift card covers the whole order (otherwise staff would see it as paid)
+        && (d.pay != 'gift' || (d.total == 0 && d.gift != ''))
         && (d.gift == '' || get(/databases/$(database)/documents/gifts/$(d.gift)).data.balance >= d.giftUse)
         && (!('giftFor' in d) || (get(/databases/$(database)/documents/gifts/$(d.giftFor)).data.status == 'pending'
              && get(/databases/$(database)/documents/gifts/$(d.giftFor)).data.amount == d.total));
@@ -124,6 +124,8 @@ service cloud.firestore {
           // The customer may change their own QR order until preparing starts.
           resource.data.status == 'new' && resource.data.source == 'qr' && resource.data.paid == false
           && !('giftFor' in resource.data) && resource.data.gift == ''
+          // not an online order: once the payment box opened, the amount is fixed
+          && resource.data.pay != 'online' && !('payRef' in resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'sub', 'disc', 'total', 'vat', 'pay', 'car', 'phone', 'note', 'edited', 'receipt', 'rcpt', 'otype', 'table', 'addr', 'loc'])
           && okPlace(request.resource.data)
           && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 40
@@ -195,6 +197,10 @@ service cloud.firestore {
     match /porders/{id} {
       allow read, write: if can('purchases');
     }
+    match /expenses/{id} {
+      allow read: if can('finance') || can('reports');
+      allow write: if can('finance');
+    }
     match /purchases/{id} {
       allow read: if can('purchases') || can('dashboard') || can('reports');
       allow write: if can('purchases');
@@ -207,11 +213,14 @@ service cloud.firestore {
         && request.resource.data.points is int && request.resource.data.points >= 0 && request.resource.data.points <= 10000;
       allow update: if (can('orders') || can('pos')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'points', 'earned', 'last'])
         && request.resource.data.points is int && request.resource.data.points >= resource.data.get('points', 0) && request.resource.data.points <= resource.data.get('points', 0) + 10000;
+      // Editing or deleting an invoice takes back the points it earned.
+      allow update: if can('invedit') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['points', 'last'])
+        && request.resource.data.points is int && request.resource.data.points >= 0;
     }
     // Loyalty points history.
     match /plog/{id} {
       allow read: if can('customers') || can('reports');
-      allow create: if can('customers') || can('orders') || can('pos');
+      allow create: if can('customers') || can('orders') || can('pos') || can('invedit');
     }
     match /closes/{id} {
       allow read, write: if can('sales');
