@@ -3,7 +3,7 @@
 import * as F from './fb.js';
 import * as CFG from './firebase-config.js';
 const {firebaseConfig} = CFG; const CAFE = CFG.CAFE || {}; /* CAFE.sampleMenu: Local Cafe's photo menu button (menu/ folder) */
-import {DICT} from './i18n-dict.js?v=1797306813';
+import {DICT} from './i18n-dict.js?v=1797321042';
 {
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1535,7 +1535,7 @@ function closeDay() {
 }
 /* ---------- reports ---------- */
 const rp = {preset: 'month', from: monthStart(), to: today(), type: 'summary', page: 1};
-const REP = [['summary', 'ملخص المبيعات', 'chart-column'], ['daily', 'المبيعات اليومية', 'calendar-days'], ['items', 'الأصناف', 'coffee'], ['purchases', 'المشتريات', 'package'], ['pl', 'الأرباح والخسائر', 'trending-up'], ['vat', 'الضريبة', 'percent'], ['accounts', 'الخزائن والبنوك', 'landmark'], ['gifts', 'الهدايا', 'gift'], ['points', 'نقاط الولاء', 'star'], ['customers', 'العملاء', 'users'], ['check', 'المطابقة', 'shield-check']];
+const REP = [['summary', 'ملخص المبيعات', 'chart-column', 'الملخص'], ['daily', 'المبيعات اليومية', 'calendar-days', 'اليومية'], ['items', 'الأصناف', 'coffee'], ['purchases', 'المشتريات', 'package'], ['pl', 'الأرباح والخسائر', 'trending-up', 'الأرباح'], ['vat', 'الضريبة', 'percent'], ['accounts', 'الخزائن والبنوك', 'landmark', 'الخزائن'], ['gifts', 'الهدايا', 'gift'], ['points', 'نقاط الولاء', 'star', 'النقاط'], ['customers', 'العملاء', 'users'], ['check', 'المطابقة', 'shield-check']];
 const r3 = n => +(+n || 0).toFixed(3); const eq = (a, b) => Math.abs(r3(a) - r3(b)) < 0.0015;
 const inSpan = (at, from, to) => { const a = from ? dayStart(from) : 0, b = dayStart(to || today()) + 864e5; return at >= a && at < b; };
 const vatOf = (amount, incl) => incl ? r3(amount - amount / (1 + (S.settings.vat ?? 5) / 100)) : 0;
@@ -1552,16 +1552,19 @@ function salesStats(os) {
 }
 function vReports() {
   const os = rangeOrders(rp.from, rp.to);
-  const head = PH('التقارير', `الفترة: ${rp.from || 'من البداية'} إلى ${rp.to}`, `<div class="row no-print"><button class="btn" data-act="rep-csv"><i data-lucide="download"></i> تصدير Excel</button><button class="btn" data-act="rep-print"><i data-lucide="printer"></i> طباعة</button></div>`) +
-    `<div class="no-print">${rangeBar(rp, 'repR')}<div class="reptabs" id="repT">${REP.map(([k, n, ic]) => `<button type="button" class="${rp.type === k ? 'on' : ''}" data-rt="${k}"><i data-lucide="${ic}"></i>${n}</button>`).join('')}</div></div><h2 class="print-only">${REP.find(x => x[0] === rp.type)[1]}</h2>`;
+  const head = `<div class="rep-hd"><h1>التقارير</h1><div class="row no-print" style="gap:8px"><button class="btn icon" data-act="rep-csv" title="تصدير Excel" aria-label="تصدير Excel"><i data-lucide="download"></i></button><button class="btn icon" data-act="rep-print" title="طباعة" aria-label="طباعة"><i data-lucide="printer"></i></button></div></div><p class="print-only">الفترة: ${rp.from || 'من البداية'} إلى ${rp.to}</p>` +
+    `<div class="no-print"><div class="card rcard">${rangeBar(rp, 'repR')}</div><div class="rep-lbl">اختر التقرير</div><div class="reptabs rgrid" id="repT">${REP.map(([k, n, ic, sn]) => `<button type="button" class="${rp.type === k ? 'on' : ''}" data-rt="${k}" title="${n}"><i data-lucide="${ic}"></i>${sn || n}</button>`).join('')}</div></div><h2 class="print-only">${REP.find(x => x[0] === rp.type)[1]}</h2>`;
   if (os === null) return head + '<div class="card empty">جاري تحميل البيانات…</div>';
   return head + `<div class="card pad repbody">${(REPF[rp.type] || REPF.summary)(os)}</div>`;
 }
 const REPF = {
   summary(os) { const st = salesStats(os); const pays = ['cash', 'card', 'bank', 'online', 'atcar', 'gift'];
     const rows = pays.filter(k => st.pay[k]).map(k => [PAY[k], r3(st.pay[k])]); if (st.gift) rows.push(['رصيد هدايا مستخدم', st.gift]);
-    return krow([['صافي المبيعات', st.net, `${st.n} فاتورة`, 1], ['قبل الخصم', st.gross, `خصومات ${omr(st.disc)}`], ['الضريبة', st.vat, `بدون ضريبة ${omr(st.exVat)}`], ['متوسط الفاتورة', st.n ? r3(st.net / st.n) : 0, st.cancelled ? `${st.cancelled} ملغية بقيمة ${omr(st.cancelledV)}` : 'لا توجد فواتير ملغية']]) +
-      `<h3>حسب طريقة الدفع</h3>` + tbl(['طريقة الدفع', 'المبلغ'], rows, ['الإجمالي', r3(rows.reduce((a, r) => a + r[1], 0))]) + (eq(rows.reduce((a, r) => a + r[1], 0), st.net) ? '<p class="pill ok"><i data-lucide="check"></i> مجموع طرق الدفع يساوي صافي المبيعات</p>' : '<p class="pill m">مجموع طرق الدفع لا يساوي صافي المبيعات، راجع تقرير المطابقة</p>'); },
+    const tot = r3(rows.reduce((a, r) => a + r[1], 0)); tbl(['طريقة الدفع', 'المبلغ'], rows, ['الإجمالي', tot]); /* keeps the CSV rows */
+    const PCLR = {cash: '#2e6b4f', card: 'var(--green)', online: '#c09038', bank: '#6b3a1e', atcar: '#7a6f9b', gift: '#930918', giftbal: '#930918'}, ks = pays.filter(k => st.pay[k]).concat(st.gift ? ['giftbal'] : []), mx = Math.max(...rows.map(r => r[1]), 0.001);
+    return `<div class="rhero"><span>صافي المبيعات</span><b>${omr(st.net)} <small>${cur()}</small></b><div><span>${st.n} فاتورة</span><span>قبل الخصم ${omr(st.gross)}</span>${st.cancelled ? `<span>${st.cancelled} ملغية بقيمة ${omr(st.cancelledV)}</span>` : ''}</div></div>
+      <div class="r3"><div><span>الخصومات</span><b>${omr(st.disc)}</b></div><div><span>الضريبة</span><b>${omr(st.vat)}</b></div><div><span>متوسط الفاتورة</span><b>${omr(st.n ? r3(st.net / st.n) : 0)}</b></div></div>
+      <div class="rpay"><h3>حسب طريقة الدفع</h3>${rows.map((r, i) => `<div class="rbarw"><div class="row"><span class="sp">${esc(r[0])}</span><b>${omr(r[1])}</b></div><div class="rtr"><i style="width:${Math.max(2, Math.round(r[1] / mx * 100))}%;background:${PCLR[ks[i]] || '#888'}"></i></div></div>`).join('') || '<p class="mute small">لا توجد بيانات في هذه الفترة</p>'}` + (eq(rows.reduce((a, r) => a + r[1], 0), st.net) ? '<p class="pill ok"><i data-lucide="check"></i> مجموع طرق الدفع يساوي صافي المبيعات</p>' : '<p class="pill m">مجموع طرق الدفع لا يساوي صافي المبيعات، راجع تقرير المطابقة</p>') + '</div>'; },
   daily(os) { const days = {}; os.forEach(o => (days[dayKey(o.at)] ||= []).push(o)); const keys = Object.keys(days).sort().reverse();
     const rows = keys.map(d => { const st = salesStats(days[d]); const c = S.closes.find(x => x.date === d); const ok = c && eq(c.total, st.net);
       return [d, {h: String(st.n), t: st.n}, st.net, st.vat, r3(st.pay.cash || 0), r3((st.pay.card || 0) + (st.pay.bank || 0) + (st.pay.online || 0)), r3((st.pay.atcar || 0) + st.gift), {h: c ? (ok ? '<span class="pill ok">مُقفل</span>' : `<span class="pill m">الإقفال ${omr(c.total)}</span>`) : '<span class="pill g">غير مُقفل</span>', t: c ? (ok ? 'مقفل' : 'الإقفال ' + omr(c.total)) : 'غير مقفل'}]; });
@@ -1891,9 +1894,32 @@ function custDel(k) {
 }
 
 /* ---------- products ---------- */
+/* Products page: one compact card per item, with a search box and category chips (filtered in place, no re-render). */
+const pf = {q: '', cat: ''};
+const pfMatch = (p, q) => !q || (p.name + ' ' + (p.nameEn || '')).toLowerCase().includes(q);
+function pfApply() {
+  const q = pf.q.trim().toLowerCase();
+  document.querySelectorAll('.pcsec').forEach(sec => { let n = 0;
+    sec.querySelectorAll('.pc').forEach(c => { const on = !q || c.dataset.pq.includes(q); c.hidden = !on; if (on) n++; });
+    sec.hidden = (pf.cat && sec.dataset.pc !== pf.cat) || (q && !n); });
+  document.querySelectorAll('[data-pcat]').forEach(b => b.classList.toggle('on', b.dataset.pcat === pf.cat));
+  const e = $('#pcNone'); if (e) e.hidden = !!document.querySelector('.pcsec:not([hidden])');
+}
 function vProducts() {
-  return PH('الأصناف والأقسام', can('cost') ? 'الأسعار شاملة الضريبة · التكلفة تُستخدم لحساب الربح' : 'الأسعار شاملة الضريبة', `<div class="row"><button class="btn" data-act="cat-new"><i data-lucide="folder-plus"></i> إضافة قسم</button><button class="btn pri" data-act="prod-new"><i data-lucide="plus"></i> صنف</button></div>`) +
-  S.cats.map(c => `<div class="card" style="margin-bottom:14px"><div class="pad row"><h3 class="sp">${esc(c.name)}</h3></div><div class="scroll"><table class="tbl stack"><thead><tr><th>الصورة</th><th>الصنف</th><th class="n">السعر</th>${can('cost') ? '<th class="n">التكلفة</th><th class="n">الهامش</th>' : ''}<th>متاح</th><th></th></tr></thead><tbody>${S.products.filter(p => p.cat === c.id).map(p => `<tr><td class="pth">${imgOf(p) ? `<img src="${esc(imgOf(p))}" alt="" decoding="async" fetchpriority="high">` : `<span class="noimg"><i data-lucide="image"></i>بدون صورة</span>`}</td><td><b>${esc(p.name)}</b>${hasQty(p) ? ` <span class="pill ${isOut(p) ? 'm' : 'g'}">${isOut(p) ? 'غير متوفر' : 'باقي ' + leftOf(p)}</span>` : ''}<div class="mute small">${esc(p.desc)}</div></td><td class="n">${money(p.price)}</td>${can('cost') ? `<td class="n">${omr(p.cost)}</td><td class="n">${p.price ? Math.round((1 - p.cost / (p.price / (1 + S.settings.vat / 100))) * 100) : 0}%</td>` : ''}<td><label class="chk"><input type="checkbox" data-avail="${p.id}" ${p.active ? 'checked' : ''}> ${p.active ? 'متاح' : 'مخفي'}</label></td><td class="n"><button class="btn sm icon ghost" data-prod="${p.id}" aria-label="تعديل"><i data-lucide="pencil"></i></button></td></tr>`).join('') || '<tr><td class="mute">لا أصناف</td></tr>'}</tbody></table></div></div>`).join('');
+  const q = pf.q.trim().toLowerCase(), cost = can('cost');
+  const card = p => { const mg = p.price ? Math.round((1 - p.cost / (p.price / (1 + S.settings.vat / 100))) * 100) : 0;
+    return `<div class="pc ${p.active ? '' : 'off'}" data-pq="${esc((p.name + ' ' + (p.nameEn || '')).toLowerCase())}" ${pfMatch(p, q) ? '' : 'hidden'}>
+    <div class="pc-img">${imgOf(p) ? `<img src="${esc(imgOf(p))}" alt="" decoding="async">` : `<span class="noimg"><i data-lucide="image"></i>بدون صورة</span>`}</div>
+    <div class="pc-mid"><b class="pc-nm">${esc(p.name)}</b><div class="pc-pr">${money(p.price)}</div>
+    <div class="pc-meta">${cost ? `<span>التكلفة ${omr(p.cost)}</span><span>الهامش ${mg}%</span>` : ''}${hasQty(p) ? `<span class="${isOut(p) ? 'r' : 'g'}">${isOut(p) ? 'غير متوفر' : 'باقي ' + leftOf(p)}</span>` : ''}</div></div>
+    <div class="pc-side"><label class="tgl" title="متاح"><input type="checkbox" data-avail="${p.id}" ${p.active ? 'checked' : ''}><i></i></label><span class="pc-st">${p.active ? 'متاح' : 'مخفي'}</span><button class="btn sm icon ghost" data-prod="${p.id}" aria-label="تعديل"><i data-lucide="pencil"></i></button></div></div>`; };
+  let vis = 0;
+  const secs = S.cats.map(c => { const ps = S.products.filter(p => p.cat === c.id); const n = ps.filter(p => pfMatch(p, q)).length; const show = !((pf.cat && pf.cat !== c.id) || (q && !n)); if (show) vis++;
+    return `<section class="pcsec" data-pc="${c.id}" ${show ? '' : 'hidden'}><h3 class="pch">${esc(c.name)} <small>${ps.length} أصناف</small></h3><div class="pcl">${ps.map(card).join('') || '<p class="mute small">لا أصناف</p>'}</div></section>`; }).join('');
+  return PH('الأصناف والأقسام', cost ? 'الأسعار شاملة الضريبة · التكلفة تُستخدم لحساب الربح' : 'الأسعار شاملة الضريبة', `<div class="row"><button class="btn" data-act="cat-new"><i data-lucide="folder-plus"></i> إضافة قسم</button><button class="btn pri" data-act="prod-new"><i data-lucide="plus"></i> صنف جديد</button></div>`) +
+  `<div class="pcbar"><label class="pcq"><i data-lucide="search"></i><input class="in" id="pcQ" type="search" placeholder="ابحث عن صنف…" value="${esc(pf.q)}"></label>
+  <div class="chips pcchips"><button type="button" class="chip ${pf.cat ? '' : 'on'}" data-pcat="">الكل</button>${S.cats.map(c => `<button type="button" class="chip ${pf.cat === c.id ? 'on' : ''}" data-pcat="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>` +
+  secs + `<p class="mute" id="pcNone" ${vis ? 'hidden' : ''}>ما في صنف بهذا الاسم</p>`;
 }
 /* Square photo cropper: drag to move, slider or pinch to zoom. Saves a 420×420 photo. */
 function cropImage(src, done) {
@@ -1963,13 +1989,20 @@ function qtyRec(p, v) {
 function prodForm(id) {
   const p = S.products.find(x => x.id === id) || {name: '', cat: S.cats[0]?.id, price: '', cost: '', desc: '', active: true};
   const pid = p.id || uid(10); /* known before saving, so new groups can belong to this item */
-  sheet(`${sh(id ? 'تعديل صنف' : 'صنف جديد')}<form id="prf" class="sec" novalidate><label class="f">الاسم<input class="in" name="name" value="${esc(p.name)}" required></label><label class="f">الوصف<input class="in" name="desc" value="${esc(p.desc)}"></label>
-  <div class="grid2"><label class="f">الاسم بالإنجليزي<input class="in" name="nameEn" dir="ltr" value="${esc(p.nameEn || '')}" placeholder="Latte"></label><label class="f">الوصف بالإنجليزي<input class="in" name="descEn" dir="ltr" value="${esc(p.descEn || '')}"></label></div>
-  <div class="row" style="flex-wrap:nowrap;align-items:center"><div class="item" style="padding:0;display:block;--t:${tintOf(p)}"><div class="art" id="phPrev" style="width:84px;height:84px">${artSVG(p)}</div></div><label class="f sp">صورة الصنف (اختياري)<input class="in" type="file" accept="image/*" id="phIn"></label>${imgOf(p) ? '<button type="button" class="btn sm" id="phDel">إزالة الصورة</button>' : ''}<button type="button" class="btn sm" id="phCrop" ${imgOf(p) ? '' : 'hidden'}><i data-lucide="crop"></i> قص</button></div>
-  <div class="${can('cost') ? 'grid3' : 'grid2'}"><label class="f">القسم<select class="in" name="cat">${S.cats.map(c => `<option value="${esc(c.id)}" ${c.id === p.cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label><label class="f">السعر<input class="in" name="price" inputmode="decimal" dir="ltr" value="${esc(p.price)}"></label>${can('cost') ? `<label class="f">التكلفة<input class="in" name="cost" inputmode="decimal" dir="ltr" value="${esc(p.cost)}"></label>` : ''}</div>
-  <label class="f"><span>الكمية المتوفرة</span><input class="in" name="dq" inputmode="numeric" dir="ltr" value="${hasQty(p) ? leftOf(p) : ''}" placeholder="فاضي = بدون حد"><span class="mute small">كل طلب ينقص منها، ولما توصل صفر يطلع الصنف «غير متوفر» للزبائن لين تضيف كمية جديدة. اكتب 0 عشان تخليه غير متوفر الحين، وخلها فاضية إذا ما تبي حد.</span></label>
-  <div class="f"><span>الخيارات اللي تظهر للزبون في هذا الصنف</span><div id="pog" class="pog"></div><span class="mute small">المجموعات هنا لهذا الصنف بس وما تظهر في أصناف ثانية. اضغط «مجموعة خيارات جديدة» عشان تضيف مثلاً الحجم أو نوع الحليب.</span></div>
-  <div class="row"><button class="btn pri sp">حفظ</button>${id ? `<button type="button" class="btn" data-del-prod="${id}"><i data-lucide="trash-2"></i></button>` : ''}</div></form>`, el => {
+  const cost = can('cost'), mgOf = (pr, c) => +pr > 0 ? Math.round((1 - (+c || 0) / (+pr / (1 + S.settings.vat / 100))) * 100) : null;
+  const mg0 = mgOf(p.price, p.cost);
+  sheet(`${sh(id ? 'تعديل الصنف' : 'صنف جديد')}<form id="prf" class="sec pform" novalidate>
+  <div class="pf-ph"><div class="pf-img" id="phPrev">${imgOf(p) ? `<img src="${esc(imgOf(p))}" alt="">` : `<label for="phIn" class="pf-noimg"><i data-lucide="image-plus"></i>اضغط لإضافة صورة</label>`}</div>
+  <div class="pf-pb"><label class="btn pri" for="phIn"><i data-lucide="image-plus"></i> <span id="phLbl">${imgOf(p) ? 'تغيير الصورة' : 'إضافة صورة'}</span></label><input type="file" accept="image/*" id="phIn" hidden>
+  <div class="row" style="flex-wrap:nowrap"><button type="button" class="btn sp" id="phCrop" ${imgOf(p) ? '' : 'hidden'}><i data-lucide="crop"></i> قص</button><button type="button" class="btn sp pf-red" id="phDel" ${imgOf(p) ? '' : 'hidden'}><i data-lucide="trash-2"></i> إزالة</button></div></div></div>
+  <div class="pf-card"><h4><i data-lucide="file-text"></i> معلومات الصنف</h4><div class="grid2 pf-g2"><label class="f"><span>الاسم <b class="req">*</b></span><input class="in" name="name" value="${esc(p.name)}" required></label><label class="f"><span>الاسم بالإنجليزي <b class="req">*</b></span><input class="in" name="nameEn" dir="ltr" value="${esc(p.nameEn || '')}" placeholder="Latte" required></label></div><label class="f">الوصف<input class="in" name="desc" value="${esc(p.desc)}" placeholder="مثلاً: إسبريسو مع حليب مخملي"></label>
+  <details class="pf-en"><summary><i data-lucide="languages"></i> الوصف بالإنجليزي (اختياري)<i data-lucide="chevron-down" class="pf-chev"></i></summary><label class="f">الوصف بالإنجليزي<input class="in" name="descEn" dir="ltr" value="${esc(p.descEn || '')}"></label></details></div>
+  <div class="pf-card"><h4><i data-lucide="wallet"></i> السعر والمخزون</h4><label class="f">القسم<select class="in" name="cat">${S.cats.map(c => `<option value="${esc(c.id)}" ${c.id === p.cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+  <div class="grid2 pf-g2"><label class="f">السعر (${cur()})<input class="in" name="price" inputmode="decimal" dir="ltr" value="${esc(p.price)}"></label>${cost ? `<label class="f">التكلفة (${cur()})<input class="in" name="cost" inputmode="decimal" dir="ltr" value="${esc(p.cost)}"></label>` : ''}</div>
+  ${cost ? `<div class="pf-mg" id="pfMg" ${mg0 === null ? 'hidden' : ''}>الهامش <b>${mg0 ?? 0}%</b></div>` : ''}
+  <label class="f"><span>الكمية المتوفرة</span><input class="in" name="dq" inputmode="numeric" dir="ltr" value="${hasQty(p) ? leftOf(p) : ''}" placeholder="فاضي = بدون حد"><span class="mute small">كل طلب ينقص منها، ولما توصل صفر يصير «غير متوفر» تلقائياً. اكتب 0 عشان تخليه غير متوفر الحين.</span></label></div>
+  <div class="pf-card"><h4><i data-lucide="coffee"></i> الخيارات والإضافات</h4><div id="pog" class="pog"></div><span class="mute small">هذي الخيارات لهذا الصنف بس، مثل الحجم أو نوع الحليب.</span></div>
+  <div class="row pf-save"><button class="btn pri sp"><i data-lucide="check"></i> حفظ</button>${id ? `<button type="button" class="btn pf-red" data-del-prod="${id}" aria-label="حذف"><i data-lucide="trash-2"></i></button>` : ''}</div></form>`, el => {
     let img = imgOf(p);
     const W = optOut(), fresh = new Set(); let edit = null;
     let og = (Array.isArray(p.og) ? p.og : catOpts(p)).filter(k => W.g[k]?.own === pid), ox = [...(p.ox || [])];
@@ -1986,11 +2019,15 @@ function prodForm(id) {
       if (d.oeDone) { edit = null; return drawOg(); }
       if ('pnew' in d) { const k = oeNewGroup(W, pid); fresh.add(k + ':0'); og = [...og, k]; edit = k; drawOg(); setTimeout(() => pog.querySelector(`[data-oe="gn"][data-k="${k}"]`)?.focus(), 30); return; }
       const r = oeClick(W, fresh, b, pog); if (r === 'wait') return; if (r === 'gdel') { og = og.filter(x => W.g[x]); edit = null; } if (r) drawOg(); };
-    const setImg = v => { img = v; $('#phPrev', el).innerHTML = `<img src="${img}" alt="">`; const rc = $('#phCrop', el); if (rc) rc.hidden = false; };
+    const phShow = on => { $('#phCrop', el).hidden = $('#phDel', el).hidden = !on; $('#phLbl', el).textContent = on ? 'تغيير الصورة' : 'إضافة صورة'; };
+    const setImg = v => { img = v; $('#phPrev', el).innerHTML = `<img src="${img}" alt="">`; phShow(true); };
+    const mgUp = () => { const m = $('#pfMg', el); if (!m) return; const f = $('#prf', el), v = mgOf(f.price.value, f.cost.value); m.hidden = v === null; m.querySelector('b').textContent = (v ?? 0) + '%'; m.classList.toggle('bad', v !== null && v < 0); };
+    $('#prf', el).addEventListener('input', ev => { if (ev.target.name === 'price' || ev.target.name === 'cost') mgUp(); });
     $('#phIn', el).onchange = ev => { const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => cropImage(r.result, setImg); r.readAsDataURL(f); ev.target.value = ''; };
     $('#phCrop', el).onclick = () => img && cropImage(img, setImg);
-    const pd = $('#phDel', el); if (pd) pd.onclick = () => { img = ''; $('#phPrev', el).innerHTML = artSVG({...p, img: ''}); pd.remove(); };
-    $('#prf', el).onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); if (!d.name.trim() || !(+d.price > 0)) return toast('الاسم والسعر مطلوبة');
+    $('#phDel', el).onclick = () => { img = ''; $('#phPrev', el).innerHTML = `<label for="phIn" class="pf-noimg"><i data-lucide="image-plus"></i>اضغط لإضافة صورة</label>`; icons(); phShow(false); };
+    $('#prf', el).onsubmit = e => { e.preventDefault(); document.activeElement?.blur?.(); const d = Object.fromEntries(new FormData(e.target)); if (!d.name.trim() || !(+d.price > 0)) return toast('الاسم والسعر مطلوبة');
+      if (!(d.nameEn || '').trim()) { const n = e.target.nameEn; n.classList.add('bad'); n.oninput = () => n.classList.remove('bad'); n.scrollIntoView({block: 'center', behavior: 'smooth'}); return toast('اكتب اسم الصنف بالإنجليزي أيضاً'); }
       if (W.dirty) { const er = oeCheck(W); if (er) return toast(er); optSave(W).catch(fail); }
       const rec = {name: d.name.trim(), desc: d.desc.trim(), nameEn: (d.nameEn || '').trim(), descEn: (d.descEn || '').trim(), cat: d.cat, price: +d.price, cost: can('cost') ? +d.cost || 0 : +p.cost || 0, img, og: og.filter(k => W.g[k]), ox: ox.filter(x => og.includes(x.split(':')[0])), active: p.active ?? true, ord: p.ord ?? S.products.length, ...qtyRec(p, d.dq)}; if (img.length > 900000) return toast('الصورة كبيرة جداً'); put('products', p.id || uid(10), rec); closeSheet(); };
     const del = $('[data-del-prod]', el); if (del) del.onclick = () => confirmPop('حذف الصنف', `متأكد تبي تحذف <b>${esc(p.name)}</b>؟ ما بيظهر في المنيو بعدها. الطلبات والفواتير القديمة تبقى.`, 'نعم، احذف', () => { remove('products', id); closeSheet(); toast('تم حذف الصنف'); });
@@ -2095,10 +2132,21 @@ function vAudit() {
   `<div class="card">${au.list === null ? '<div class="empty">جاري التحميل…</div>' : list.length ? `<div class="scroll"><table class="tbl stack"><thead><tr><th>الوقت</th><th>الموظف</th><th>العملية</th><th>على</th><th>التفاصيل</th></tr></thead><tbody>${list.slice(0, 500).map(x => `<tr><td class="mute" style="white-space:nowrap">${fmtDate(x.at)} · ${fmtTime(x.at)}</td><td><b>${esc(x.by || '—')}</b></td><td><span class="pill ${AU_PILL[x.act] || 'g'}">${esc(x.act)}</span></td><td>${esc(x.what)}</td><td class="small mute">${esc(x.d || '')}</td></tr>`).join('')}</tbody></table></div>${list.length > 500 ? '<div class="mute small" style="padding:10px">يظهر آخر 500 عملية، ضيّق التاريخ أو ابحث لرؤية الباقي</div>' : ''}` : '<div class="empty">لا توجد عمليات في هذه الفترة</div>'}</div>`;
 }
 
+/* Staff page: summary tiles, then one compact card per person; the permission list folds open. */
+const ROLE_CLR = {owner: ['#c09038', '#fbf1dc', '#8a5a00'], manager: ['#6b3a1e', '#f3ebe4', '#6b3a1e'], cashier: ['#2E6E9E', '#eef5fb', '#1d4e75'], barista: ['#2e6b4f', '#e6f4ea', '#1e7a3c']};
 function vStaff() {
-  return PH('الموظفين والصلاحيات', 'كل موظف يدخل بإيميله وكلمة مروره، ويشوف فقط الأقسام المسموحة له', isOwner() ? `<button class="btn pri" data-act="emp-new"><i data-lucide="user-plus"></i> موظف</button>` : '<span class="pill g">إضافة الموظفين وتعديل صلاحياتهم للمالك فقط</span>') +
-  `<div class="board">${S.employees.map(e => { const sold = S.orders.filter(o => o.staffId === e.id && dayKey(o.at) === today()).length; return `<article class="card ord" style="border-inline-start-color:${e.active ? 'var(--green)' : 'var(--line)'}"><div class="row"><span class="avatar">${esc(e.name[0])}</span><div class="sp"><b>${esc(e.name)}</b><div class="small mute">${ROLES[e.role]}${e.active ? '' : ' · موقوف'}</div><div class="small mute" dir="ltr" style="text-align:end">${esc(e.email || '')}</div></div>${isOwner() ? `<button class="btn sm icon" data-emp="${e.id}" aria-label="تعديل"><i data-lucide="pencil"></i></button>${e.id !== me.id ? `<button class="btn sm icon" data-act="emp-del" data-id="${e.id}" aria-label="حذف" style="color:#b3121f"><i data-lucide="trash-2"></i></button>` : ''}` : ''}</div>
-  <div class="row" style="gap:6px">${ALLP.filter(p => e.perms.includes(p[0])).map(p => `<span class="pill g">${p[1]}</span>`).join('')}</div>${sold ? `<div class="small mute">${sold} طلب كاشير اليوم</div>` : ''}</article>`; }).join('')}</div>`;
+  const td = S.orders.filter(o => dayKey(o.at) === today() && o.status !== 'cancelled' && !o.giftFor && !o.waitPay).length;
+  const head = PH('الموظفين والصلاحيات', 'كل موظف يدخل بإيميله ويشوف بس الأقسام المسموحة له', isOwner() ? '' : '<span class="pill g">إضافة الموظفين وتعديل صلاحياتهم للمالك فقط</span>') +
+    `<div class="stf-stats"><div><b>${S.employees.length}</b><span>موظفين</span></div><div><b>${S.employees.filter(e => e.active).length}</b><span>نشطين</span></div><div><b>${td}</b><span>طلب اليوم</span></div></div>` +
+    (isOwner() ? `<button class="btn pri block stf-add" data-act="emp-new"><i data-lucide="user-plus"></i> إضافة موظف</button>` : '');
+  const card = e => { const sold = S.orders.filter(o => o.staffId === e.id && dayKey(o.at) === today()).length, own = e.role === 'owner', c = ROLE_CLR[e.role] || ROLE_CLR.cashier;
+    const ps = ALLP.filter(p => e.perms.includes(p[0]));
+    return `<article class="stf ${e.active ? '' : 'off'}"><div class="stf-r"><span class="stf-av" style="background:${e.active ? c[0] : '#9a9a9a'}">${esc((e.name || '?')[0])}</span>
+    <div class="stf-mid"><div class="stf-nm"><b>${esc(e.name)}</b><span class="stf-role" style="background:${c[1]};color:${c[2]}">${own ? '👑 ' : ''}${ROLES[e.role] || ''}</span></div><div class="stf-em" dir="ltr">${esc(e.email || '')}</div></div>
+    ${isOwner() ? `<button class="btn sm icon" data-emp="${e.id}" aria-label="تعديل"><i data-lucide="pencil"></i></button>${e.id !== me.id ? `<button class="btn sm icon" data-act="emp-del" data-id="${e.id}" aria-label="حذف" style="color:#b3121f"><i data-lucide="trash-2"></i></button>` : ''}` : ''}</div>
+    ${own ? `<div class="stf-ft"><span class="stf-c y">كل الصلاحيات</span>${sold ? `<span class="stf-c">${sold} طلب اليوم</span>` : ''}</div>`
+      : `<details class="stf-d"><summary class="stf-ft">${e.active ? '<span class="stf-c g">● نشط</span>' : '<span class="stf-c r">موقوف</span>'}<span class="stf-c">${ps.length} ${ps.length === 1 ? 'صلاحية' : 'صلاحيات'}</span>${sold ? `<span class="stf-c">${sold} طلب اليوم</span>` : ''}<span class="stf-more">الصلاحيات<i data-lucide="chevron-down"></i></span></summary><div class="stf-perms">${ps.map(p => `<span>${p[1]}</span>`).join('') || '<span>بدون صلاحيات</span>'}</div></details>`}</article>`; };
+  return head + `<div class="stf-list">${[...S.employees].sort((x, y) => (y.role === 'owner') - (x.role === 'owner') || (y.active ? 1 : 0) - (x.active ? 1 : 0)).map(card).join('')}</div>`;
 }
 async function createStaffUser(email, pass) {
   const a2 = F.initializeApp(firebaseConfig, 'add' + Date.now()); const au2 = F.getAuth(a2);
@@ -2270,12 +2318,13 @@ function afterStaff(r) {
   if (r === 'customers') { const i = $('#q'); i.oninput = () => { q = i.value.trim(); const pos = i.selectionStart; render(); const j = $('#q'); j.focus(); j.setSelectionRange(pos, pos); }; }
   if (r === 'audit') { bindRange('auR', au); const i = $('#auQ'); if (i) i.oninput = () => { au.q = i.value; const pos = i.selectionStart; render(); const j = $('#auQ'); j.focus(); j.setSelectionRange(pos, pos); }; const w = $('#auW'); if (w) w.onchange = () => { au.who = w.value; render(); }; }
   if (r === 'sales') { bindRange('invR', inv); const i = $('#invQ'); if (i) i.oninput = () => { inv.q = i.value; inv.page = 1; const pos = i.selectionStart; render(); const j = $('#invQ'); j.focus(); j.setSelectionRange(pos, pos); }; }
+  if (r === 'products') { const i = $('#pcQ'); if (i) i.oninput = () => { pf.q = i.value; pfApply(); }; }
   if (r === 'reports') { bindRange('repR', rp); if ($('#repT')) $('#repT').onclick = e => { const b = e.target.closest('[data-rt]'); if (b) { rp.type = b.dataset.rt; render(); } }; }
 }
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-star],[data-land],[data-act],[data-add],[data-sub],[data-stp],[data-line],[data-open],[data-scroll],[data-cat],[data-close],[data-st],[data-copy],[data-color],[data-pay],[data-cpay],[data-ot2],[data-pt],[data-per],[data-of],[data-pur],[data-prod],[data-cpn],[data-cpn-share],[data-emp],[data-gift-share],[data-avail]');
+  const t = e.target.closest('[data-star],[data-land],[data-act],[data-add],[data-sub],[data-stp],[data-line],[data-open],[data-scroll],[data-cat],[data-close],[data-st],[data-copy],[data-color],[data-pay],[data-cpay],[data-ot2],[data-pt],[data-per],[data-of],[data-pur],[data-prod],[data-cpn],[data-cpn-share],[data-emp],[data-gift-share],[data-avail],[data-pcat]');
   if (!t) return; const d = t.dataset;
   if ('close' in d) return closeSheet();
   if (d.land) return landPick(d.land);
@@ -2303,7 +2352,8 @@ document.addEventListener('click', e => {
   if (d.cpnShare) return cpnShare(d.cpnShare);
   if (d.emp) return empForm(d.emp);
   if (d.giftShare) return giftShare(S.gifts.find(g => g.code === d.giftShare));
-  if (d.avail) { put('products', d.avail, {active: t.checked}); return; }
+  if ('pcat' in d) { pf.cat = d.pcat; pfApply(); return; }
+  if (d.avail) { const c = t.closest('.pc'); if (c) { c.classList.toggle('off', !t.checked); const l = c.querySelector('.pc-st'); if (l) l.textContent = t.checked ? 'متاح' : 'مخفي'; } put('products', d.avail, {active: t.checked}); return; }
   e.preventDefault();
   ({checkout, install, 'qr-pdf': () => qrPDF(baseURL() + '#menu', 'menu-qr.pdf').catch(() => toast('تعذّر إنشاء الملف')), 'staff-home': () => { otAsked = false; go(firstPage()); }, home: () => { endGiftShop(); otAsked = false; render(); scrollTo(0, 0); }, 'br-rm': d => { brEdit[d.k] = ''; render(); toast('اضغط حفظ صفحة الترحيب'); }, 'gift-buy': startGiftShop, 'gift-cancel': () => { endGiftShop(); render(); scrollTo(0, 0); }, 'gift-back': () => closeSheet(), 'apply-code': applyCode, logout, sound: () => enableSound(), 'close-day': () => { salesDay = today(); closeDay(); }, csv: exportCSV, 'inv-more': () => { inv.page++; render(); }, 'rep-csv': repCSV, 'rep-print': () => print(),
     'emp-del': () => empDel(d.id), 'pur-new': () => purForm(), 'exp-new': () => expForm(), 'cust-new': () => custForm(), 'cust-edit': () => custForm(d.id), 'cust-del': () => custDel(d.id), 'prod-new': () => onProducts(() => prodForm()), 'cpn-new': () => cpnForm(), 'gift-staff': giftStaff, 'emp-new': () => empForm(), 
